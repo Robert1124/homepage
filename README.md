@@ -55,21 +55,3 @@ Run lint:
 ```bash
 npm run lint
 ```
-
-## Project Links
-
-- FacePass: [https://facepass.robertw.me](https://facepass.robertw.me)
-- Lisdo: [https://lisdo.robertw.me](https://lisdo.robertw.me)
-- Peer Space: [https://peerspace.robertw.me](https://peerspace.robertw.me)
-- StemPal: [https://home.stempal.us](https://home.stempal.us)
-
-## Publishing
-
-This folder was originally created from an upstream template repository. If you want to publish it under your own GitHub account, set your own remote:
-
-```bash
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
-```
-
-If your branch is not named `main`, replace `main` with the current branch name.
