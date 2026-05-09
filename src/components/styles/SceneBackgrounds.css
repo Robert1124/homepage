@@ -1,0 +1,38 @@
+.scene-backgrounds {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #e8ad67;
+}
+
+.scene-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.scene-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(78, 39, 12, 0.34) 0%, rgba(78, 39, 12, 0.12) 36%, rgba(78, 39, 12, 0.38) 100%),
+    linear-gradient(180deg, rgba(255, 238, 203, 0.1) 0%, rgba(104, 52, 16, 0.24) 100%);
+}
+
+.scene-bg--hero {
+  background-image: url("/backgrounds/home-hero.png");
+}
+
+.scene-bg--about {
+  background-image: url("/backgrounds/home-about.png");
+}
+
+.scene-bg--office {
+  background-image: url("/backgrounds/home-office.png");
+}
