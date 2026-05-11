@@ -213,7 +213,8 @@
     width: calc(100vw - 30px);
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0 0 18px;
+    padding: 0;
+    background: transparent;
     scrollbar-width: none;
   }
 
@@ -224,11 +225,17 @@
   .projects-track {
     gap: 28px;
     padding-right: 24px;
+    background: transparent;
   }
 
   .project-tile {
     width: min(34rem, calc(100vw - 4rem));
     height: 24rem;
+    box-shadow: none;
+  }
+
+  .project-tile:hover {
+    box-shadow: none;
   }
 }
 
