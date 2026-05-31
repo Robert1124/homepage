@@ -19,7 +19,7 @@ The implementation, content, generated character/background images, project card
 - Scroll snap behavior for the first sections.
 - Horizontal project gallery on desktop.
 - Custom 2D character and home-scene artwork.
-- Project cards for FacePass, Lisdo, Peer Space, and StemPal generated from the live project pages.
+- Project cards for LumoRoll, Lisdo, FacePass, StemPal, and Peer Space generated from the live project pages.
 - Social links for GitHub, Instagram, and academic/career profile.
 
 ## Tech Stack

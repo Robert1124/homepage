@@ -15,11 +15,11 @@ type Project = {
 
 const projects: Project[] = [
   {
-    name: "FacePass",
-    imageKey: "facepass",
-    description: "Local Mac unlock assist with clear safety boundaries",
-    gradient: ["#020403", "#99ff5e"],
-    url: "https://facepass.robertw.me",
+    name: "LumoRoll",
+    imageKey: "lumoroll",
+    description: "Local-first iPhone film rolls with reusable LUT export",
+    gradient: ["#17130f", "#f2e7d8"],
+    url: "https://lumoroll.robertw.me",
   },
   {
     name: "Lisdo",
@@ -29,11 +29,11 @@ const projects: Project[] = [
     url: "https://lisdo.robertw.me",
   },
   {
-    name: "Peer Space",
-    imageKey: "peer-space",
-    description: "A shared workspace that keeps study groups moving",
-    gradient: ["#7fb7d9", "#fff1b8"],
-    url: "https://peerspace.robertw.me",
+    name: "FacePass",
+    imageKey: "facepass",
+    description: "Local Mac unlock assist with clear safety boundaries",
+    gradient: ["#020403", "#99ff5e"],
+    url: "https://facepass.robertw.me",
   },
   {
     name: "StemPal",
@@ -41,6 +41,13 @@ const projects: Project[] = [
     description: "Chrome extension tools for guided classroom learning",
     gradient: ["#f8efe7", "#b66a36"],
     url: "https://home.stempal.us",
+  },
+  {
+    name: "Peer Space",
+    imageKey: "peer-space",
+    description: "A shared workspace that keeps study groups moving",
+    gradient: ["#7fb7d9", "#fff1b8"],
+    url: "https://peerspace.robertw.me",
   },
 ];
 
