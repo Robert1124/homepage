@@ -36,3 +36,8 @@
 .scene-bg--office {
   background-image: url("/backgrounds/home-office.png");
 }
+
+.scene-bg--publications {
+  background-image: url("/backgrounds/home-publications.png");
+  background-position: 86% 44%;
+}

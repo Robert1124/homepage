@@ -29,7 +29,17 @@ const Navbar = () => {
         event.preventDefault();
         const element = event.currentTarget as HTMLAnchorElement;
         const section = element.getAttribute("data-href");
-        if (section) smoother?.scrollTo(section, true, "top top");
+        if (section) {
+          smoother?.paused(false);
+          window.dispatchEvent(
+            new CustomEvent("page-nav-target", {
+              detail: {
+                selector: section,
+              },
+            })
+          );
+          smoother?.scrollTo(section, true, "top top");
+        }
       }
     };
 
@@ -59,6 +69,11 @@ const Navbar = () => {
           <li>
             <a data-href="#about" href="#about">
               <HoverLinks text="ABOUT" />
+            </a>
+          </li>
+          <li>
+            <a data-href="#publications" href="#publications">
+              <HoverLinks text="PUBLICATIONS" />
             </a>
           </li>
           <li>

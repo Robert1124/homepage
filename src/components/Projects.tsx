@@ -47,7 +47,7 @@ const projects: Project[] = [
     imageKey: "peer-space",
     description: "A shared workspace that keeps study groups moving",
     gradient: ["#7fb7d9", "#fff1b8"],
-    url: "https://peerspace.robertw.me",
+    url: "https://peerspace.site",
   },
 ];
 

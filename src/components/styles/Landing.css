@@ -72,31 +72,11 @@
 .character-sprite--about {
   max-width: min(34vw, 500px);
   max-height: 82vh;
-  animation: characterBreathe 5.4s ease-in-out infinite;
 }
 .character-sprite--desk {
   bottom: clamp(12px, 2vh, 34px);
   max-width: min(58vw, 900px);
   max-height: 80vh;
-  animation: characterDeskFocus 5.8s ease-in-out infinite;
-}
-@keyframes characterBreathe {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -8px;
-  }
-}
-@keyframes characterDeskFocus {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -5px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .character-sprite {
