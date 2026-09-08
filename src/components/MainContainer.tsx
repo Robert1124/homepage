@@ -25,18 +25,14 @@ const PAGE_SELECTORS = [
   "#projects",
   "#contact",
 ] as const;
-const PUBLICATIONS_PAGE_INDEX = 3;
-const PROJECTS_PAGE_INDEX = 4;
-const PROJECTS_EDGE_THRESHOLD = 0.985;
-const PROJECTS_EDGE_PX = 4;
-const PUBLICATIONS_PIN_TOP_PX = 64;
-const PROJECTS_PIN_TOP_PX = 48;
+const HORIZONTAL_PAGES = [
+  { index: 3, id: "publications", track: ".publications-track", viewport: ".publications-viewport" },
+  { index: 4, id: "projects", track: ".projects-track", viewport: ".projects-viewport" },
+] as const;
 const DESKTOP_WIDTH = 1025;
 const WHEEL_DELTA_THRESHOLD = 8;
+const HORIZONTAL_EDGE_PX = 4;
 const PAGE_LOCK_MS = 980;
-const PUBLICATION_ENTRY_LOCK_MS = 1700;
-const PUBLICATION_ENTRY_SETTLE_MS = 1600;
-const PUBLICATION_LOCK_MS = 520;
 
 const MainContainer = ({ children }: PropsWithChildren) => {
   const [isDesktopView, setIsDesktopView] = useState<boolean>(
@@ -45,8 +41,6 @@ const MainContainer = ({ children }: PropsWithChildren) => {
   const pageIndexRef = useRef(0);
   const wheelLockRef = useRef(false);
   const lockTimeoutRef = useRef<number | null>(null);
-  const publicationScrollTrapRef = useRef(false);
-  const publicationTrapTimeoutRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const resizeHandler = () => {
@@ -63,87 +57,49 @@ const MainContainer = ({ children }: PropsWithChildren) => {
   useLayoutEffect(() => {
     const getPageElement = (index: number) =>
       document.querySelector<HTMLElement>(PAGE_SELECTORS[index]);
-
     const getScrollTop = () => smoother?.scrollTop() ?? window.scrollY;
-
-    const isProjectsVisuallyActive = () => {
-      const projects = getPageElement(PROJECTS_PAGE_INDEX);
-      if (!projects) return false;
-
-      const rect = projects.getBoundingClientRect();
-      return (
-        rect.top <= PROJECTS_PIN_TOP_PX &&
-        rect.top >= -window.innerHeight * 0.12 &&
-        rect.bottom >= window.innerHeight * 0.45
-      );
+    const getScrollScale = () => {
+      if (!smoother || !smoother.scrollTrigger.end) return 1;
+      return (smoother.content().clientHeight - window.innerHeight) / smoother.scrollTrigger.end;
     };
-
-    const isPublicationsVisuallyActive = () => {
-      const publications = getPageElement(PUBLICATIONS_PAGE_INDEX);
-      if (!publications) return false;
-
-      const rect = publications.getBoundingClientRect();
-      return (
-        rect.top <= PUBLICATIONS_PIN_TOP_PX &&
-        rect.top >= -window.innerHeight * 0.2 &&
-        rect.bottom >= window.innerHeight * 0.55
-      );
+    const getPageStart = (index: number) => {
+      const horizontal = HORIZONTAL_PAGES.find((page) => page.index === index);
+      const trigger = horizontal && ScrollTrigger.getById(horizontal.id);
+      if (trigger) return trigger.start;
+      return smoother?.offset(PAGE_SELECTORS[index], "top top") ??
+        (getPageElement(index)?.getBoundingClientRect().top ?? 0) + window.scrollY;
     };
 
     const getActivePageIndex = () => {
       const scrollTop = getScrollTop();
-      const projectsTrigger = ScrollTrigger.getById("projects");
+      for (const page of HORIZONTAL_PAGES) {
+        const trigger = ScrollTrigger.getById(page.id);
+        if (trigger && scrollTop >= trigger.start - HORIZONTAL_EDGE_PX &&
+          scrollTop <= trigger.end + HORIZONTAL_EDGE_PX) return page.index;
 
-      if (isProjectsVisuallyActive()) {
-        return PROJECTS_PAGE_INDEX;
+        const rect = getPageElement(page.index)?.getBoundingClientRect();
+        if (rect && rect.top <= 48 && rect.top >= -window.innerHeight * 0.12 &&
+          rect.bottom >= window.innerHeight * 0.55) return page.index;
       }
-
-      if (isPublicationsVisuallyActive()) {
-        return PUBLICATIONS_PAGE_INDEX;
-      }
-
-      if (
-        projectsTrigger &&
-        scrollTop >= projectsTrigger.start - 4 &&
-        scrollTop <= projectsTrigger.end + 4
-      ) {
-        return PROJECTS_PAGE_INDEX;
-      }
-
       let nearestIndex = pageIndexRef.current;
       let nearestDistance = Number.POSITIVE_INFINITY;
-
       PAGE_SELECTORS.forEach((_, index) => {
-        const page = getPageElement(index);
-        if (!page) return;
-
-        const distance = Math.abs(page.offsetTop - scrollTop);
+        if (!getPageElement(index)) return;
+        const distance = Math.abs(getPageStart(index) - scrollTop);
         if (distance < nearestDistance) {
           nearestDistance = distance;
           nearestIndex = index;
         }
       });
-
       return nearestIndex;
     };
 
-    const lockWheel = (duration = PAGE_LOCK_MS) => {
+    const lockWheel = () => {
       wheelLockRef.current = true;
-
-      if (lockTimeoutRef.current) {
-        window.clearTimeout(lockTimeoutRef.current);
-      }
-
+      if (lockTimeoutRef.current) window.clearTimeout(lockTimeoutRef.current);
       lockTimeoutRef.current = window.setTimeout(() => {
         wheelLockRef.current = false;
-      }, duration);
-    };
-
-    const clearPublicationTrapTimeout = () => {
-      if (publicationTrapTimeoutRef.current) {
-        window.clearTimeout(publicationTrapTimeoutRef.current);
-        publicationTrapTimeoutRef.current = null;
-      }
+      }, PAGE_LOCK_MS);
     };
 
     const consumeWheelEvent = (event: WheelEvent) => {
@@ -151,215 +107,79 @@ const MainContainer = ({ children }: PropsWithChildren) => {
       event.stopImmediatePropagation();
     };
 
-    const forcePagePosition = (targetIndex: number) => {
-      const target = getPageElement(targetIndex);
-      if (!target) return;
-
-      if (smoother) {
-        const pinnedTop = smoother.offset(PAGE_SELECTORS[targetIndex], "top top");
-        smoother.scrollTop(pinnedTop);
-        return;
-      }
-
-      target.scrollIntoView({ behavior: "auto", block: "start" });
-    };
-
-    const activatePublicationScrollTrap = () => {
-      if (window.innerWidth < DESKTOP_WIDTH) return;
-
-      publicationScrollTrapRef.current = true;
-      pageIndexRef.current = PUBLICATIONS_PAGE_INDEX;
-      forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-      if (smoother) {
-        smoother.paused(true);
-      }
-    };
-
-    const deactivatePublicationScrollTrap = () => {
-      clearPublicationTrapTimeout();
-      publicationScrollTrapRef.current = false;
-      if (smoother) {
-        smoother.paused(false);
-      }
-    };
-
-    const schedulePublicationScrollTrap = () => {
-      clearPublicationTrapTimeout();
-      publicationTrapTimeoutRef.current = window.setTimeout(() => {
-        activatePublicationScrollTrap();
-      }, PUBLICATION_ENTRY_SETTLE_MS);
-    };
-
-    const handlePublicationWheel = (direction: number) => {
-      forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-
-      const shouldSwitchPage = window.dispatchEvent(
-        new CustomEvent("publication-step", {
-          cancelable: true,
-          detail: {
-            direction: direction > 0 ? "forward" : "backward",
-          },
-        })
-      );
-
-      if (!shouldSwitchPage) {
-        lockWheel(PUBLICATION_LOCK_MS);
-        forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-        window.requestAnimationFrame(() => {
-          forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-        });
-        window.setTimeout(() => {
-          forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-        }, 90);
-        return;
-      }
-
-      deactivatePublicationScrollTrap();
-      scrollToPage(PUBLICATIONS_PAGE_INDEX + direction);
-    };
-
     const scrollToPage = (targetIndex: number) => {
-      const clampedIndex = Math.min(
-        Math.max(targetIndex, 0),
-        PAGE_SELECTORS.length - 1
-      );
-      const target = getPageElement(clampedIndex);
-
-      if (!target || clampedIndex === pageIndexRef.current) return;
-
-      deactivatePublicationScrollTrap();
+      const clampedIndex = Math.min(Math.max(targetIndex, 0), PAGE_SELECTORS.length - 1);
+      if (!getPageElement(clampedIndex) || clampedIndex === pageIndexRef.current) return;
+      const goingBack = clampedIndex < pageIndexRef.current;
+      const horizontal = HORIZONTAL_PAGES.find((page) => page.index === clampedIndex);
+      const trigger = horizontal && ScrollTrigger.getById(horizontal.id);
+      // Re-enter a previous shelf at its final item, so reversing the wheel retraces the journey.
+      const targetTop = goingBack && trigger ? trigger.end : getPageStart(clampedIndex);
       pageIndexRef.current = clampedIndex;
-      lockWheel(
-        clampedIndex === PUBLICATIONS_PAGE_INDEX
-          ? PUBLICATION_ENTRY_LOCK_MS
-          : PAGE_LOCK_MS
-      );
-
+      lockWheel();
       if (smoother) {
-        smoother.scrollTo(PAGE_SELECTORS[clampedIndex], true, "top top");
-        if (clampedIndex === PUBLICATIONS_PAGE_INDEX) {
-          schedulePublicationScrollTrap();
-        }
-        return;
+        if (goingBack && trigger) smoother.scrollTo(targetTop / getScrollScale(), true);
+        else smoother.scrollTo(PAGE_SELECTORS[clampedIndex], true, "top top");
       }
-
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-      if (clampedIndex === PUBLICATIONS_PAGE_INDEX) {
-        schedulePublicationScrollTrap();
-      }
+      else window.scrollTo({ top: targetTop, behavior: "smooth" });
     };
 
-    const isProjectScrollInsideBounds = (direction: number) => {
-      const track = document.querySelector<HTMLElement>(".projects-track");
-      const viewport =
-        document.querySelector<HTMLElement>(".projects-viewport");
-
-      if (track && viewport) {
-        const trackRect = track.getBoundingClientRect();
-        const viewportRect = viewport.getBoundingClientRect();
-        const sideInset = Math.max(40, viewportRect.left);
-        const atStart = trackRect.left >= sideInset - PROJECTS_EDGE_PX;
-        const atEnd =
-          trackRect.right <= window.innerWidth - sideInset + PROJECTS_EDGE_PX;
-
-        return direction > 0 ? !atEnd : !atStart;
-      }
-
-      const projectsTrigger = ScrollTrigger.getById("projects");
-      if (!projectsTrigger) return false;
-
-      if (
-        direction > 0 &&
-        projectsTrigger.progress < PROJECTS_EDGE_THRESHOLD
-      ) {
-        return true;
-      }
-
-      return (
-        direction < 0 &&
-        projectsTrigger.progress > 1 - PROJECTS_EDGE_THRESHOLD
-      );
+    const isHorizontalScrollInsideBounds = (index: number, direction: number) => {
+      const page = HORIZONTAL_PAGES.find((candidate) => candidate.index === index);
+      if (!page) return false;
+      const track = document.querySelector<HTMLElement>(page.track);
+      const viewport = document.querySelector<HTMLElement>(page.viewport);
+      if (!track || !viewport) return false;
+      const trackRect = track.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const atStart = trackRect.left >= viewportRect.left - HORIZONTAL_EDGE_PX;
+      // Projects has an open viewport; Publications clips its track at the right screen edge.
+      const rightEdge = page.id === "projects"
+        ? window.innerWidth - Math.max(40, viewportRect.left)
+        : viewportRect.right;
+      const atEnd = trackRect.right <= rightEdge + HORIZONTAL_EDGE_PX;
+      return direction > 0 ? !atEnd : !atStart;
     };
 
     const handlePageWheel = (event: WheelEvent) => {
-      if (window.innerWidth < DESKTOP_WIDTH) return;
-      if (Math.abs(event.deltaY) < WHEEL_DELTA_THRESHOLD) return;
-
-      const direction = event.deltaY > 0 ? 1 : -1;
+      if (window.innerWidth < DESKTOP_WIDTH || event.ctrlKey) return;
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (Math.abs(delta) < WHEEL_DELTA_THRESHOLD) return;
+      const direction = delta > 0 ? 1 : -1;
       const currentIndex = getActivePageIndex();
       pageIndexRef.current = currentIndex;
-
-      if (publicationScrollTrapRef.current) {
-        consumeWheelEvent(event);
-        if (wheelLockRef.current) {
-          forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-          return;
-        }
-
-        handlePublicationWheel(direction);
-        return;
-      }
-
       if (wheelLockRef.current) {
         consumeWheelEvent(event);
         return;
       }
-
-      if (
-        currentIndex === PROJECTS_PAGE_INDEX &&
-        isProjectScrollInsideBounds(direction)
-      ) {
+      if (isHorizontalScrollInsideBounds(currentIndex, direction)) {
+        consumeWheelEvent(event);
+        const page = HORIZONTAL_PAGES.find((candidate) => candidate.index === currentIndex);
+        const trigger = page && ScrollTrigger.getById(page.id);
+        if (!trigger) return;
+        const scale = getScrollScale();
+        const pixels = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
+        // Clamp native input at each shelf boundary. A large wheel gesture must not
+        // carry the page past the last item before the user has a chance to see it.
+        const top = Math.min(trigger.end / scale, Math.max(trigger.start / scale, window.scrollY + pixels));
+        if (smoother) smoother.scrollTo(top, true);
+        else window.scrollTo({ top, behavior: "instant" });
         return;
       }
-
       consumeWheelEvent(event);
-
-      if (currentIndex === PUBLICATIONS_PAGE_INDEX) {
-        activatePublicationScrollTrap();
-        handlePublicationWheel(direction);
-        return;
-      }
-
       scrollToPage(currentIndex + direction);
     };
 
-    const handleNativeScroll = () => {
-      if (publicationScrollTrapRef.current) {
-        forcePagePosition(PUBLICATIONS_PAGE_INDEX);
-      }
+    const handlePageNavTarget = () => {
+      if (window.innerWidth >= DESKTOP_WIDTH) lockWheel();
     };
 
-    const handlePageNavTarget = (event: Event) => {
-      const customEvent = event as CustomEvent<{ selector?: string }>;
-      deactivatePublicationScrollTrap();
-
-      if (customEvent.detail?.selector === PAGE_SELECTORS[PUBLICATIONS_PAGE_INDEX]) {
-        lockWheel(PUBLICATION_ENTRY_LOCK_MS);
-        schedulePublicationScrollTrap();
-      }
-    };
-
-    window.addEventListener("wheel", handlePageWheel, {
-      capture: true,
-      passive: false,
-    });
-    window.addEventListener("scroll", handleNativeScroll, { passive: true });
+    window.addEventListener("wheel", handlePageWheel, { capture: true, passive: false });
     window.addEventListener("page-nav-target", handlePageNavTarget);
-
     return () => {
-      window.removeEventListener("wheel", handlePageWheel, {
-        capture: true,
-      });
-      window.removeEventListener("scroll", handleNativeScroll);
+      window.removeEventListener("wheel", handlePageWheel, { capture: true });
       window.removeEventListener("page-nav-target", handlePageNavTarget);
-
-      if (lockTimeoutRef.current) {
-        window.clearTimeout(lockTimeoutRef.current);
-      }
-      clearPublicationTrapTimeout();
-      if (smoother) {
-        smoother.paused(false);
-      }
+      if (lockTimeoutRef.current) window.clearTimeout(lockTimeoutRef.current);
     };
   }, []);
 

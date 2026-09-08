@@ -1,245 +1,181 @@
-import {
-  type CSSProperties,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { FiArrowUpRight, FiChevronDown } from "react-icons/fi";
+import { smoother } from "./utils/scrollSmoother";
 import "./styles/Publications.css";
+
+gsap.registerPlugin(ScrollTrigger);
 
 type Publication = {
   id: string;
+  year: number;
+  cover: string;
   title: string;
   authors: string;
   paperUrl: string;
   venue: string;
-  markerColor: string;
+  accentColor: string;
 };
-
-type TearDirection = "forward" | "backward";
 
 const publications: Publication[] = [
   {
     id: "publication-01",
+    year: 2026,
+    cover: "terracotta",
     title:
       "After Talking with 1,000 Personas: Learning Preference-Aligned Proactive Assistants From Large-Scale Persona Interactions",
     authors: "Ziyi Xuan, Yiwen Wu, Zhaoyang Yan, Vinod Namboodiri, Yu Yang",
     paperUrl: "https://arxiv.org/pdf/2602.04000",
     venue: "Preprint (manuscript under revision)",
-    markerColor: "rgba(255, 126, 91, 0.74)",
+    accentColor: "#a84f2c",
   },
   {
     id: "publication-02",
+    year: 2025,
+    cover: "botanical",
     title:
       "Design and Evaluation of Generative Agent-based Platform for Human-Assistant Interaction Research: A Tale of 10 User Studies",
     authors:
       "Ziyi Xuan, Yiwen Wu, Xuhai Xu, Vinod Namboodiri, Mooi Choo Chuah, Yu Yang",
     paperUrl: "https://dl.acm.org/doi/10.1145/3770661",
     venue: "IMWUT '25",
-    markerColor: "rgba(255, 202, 68, 0.78)",
+    accentColor: "#a66b1d",
   },
   {
     id: "publication-03",
+    year: 2025,
+    cover: "botanical",
     title:
       "Shaping Smart Personal Assistants through Generative Interactive Environments for Scalable Design and Evaluation",
     authors: "Ziyi Xuan, Yiwen Wu, Vinod Namboodiri, Yu Yang",
     paperUrl: "https://neurips.cc/virtual/2025/loc/san-diego/124648",
     venue: "SEA@NeurIPS '25 as Oral Presentation",
-    markerColor: "rgba(91, 210, 142, 0.72)",
+    accentColor: "#607454",
   },
   {
     id: "publication-04",
+    year: 2025,
+    cover: "terracotta",
     title:
       "Demo Abstract: GIDEA: Generative AI-Powered Interactive Design and Evaluation Platform for Assistant Agent Research",
     authors: "Ziyi Xuan, Yiwen Wu, Yu Yang",
     paperUrl: "https://dl.acm.org/doi/abs/10.1145/3715014.3724368",
     venue: "SenSys '25",
-    markerColor: "rgba(86, 174, 255, 0.7)",
+    accentColor: "#507589",
   },
   {
     id: "publication-05",
+    year: 2025,
+    cover: "botanical",
     title:
       "Exploring human-centered design and usability testing of MathPal, a generative AI agent for math learning",
     authors:
       "Zilong Pan, Yiwen Wu, Adam Wax, Benjamin Rainey, Faatiha Kalam, Jolie Goldstein, Zilu Jiang, Chenglu Li",
     paperUrl: "https://doi.org/10.59668/2579.27203",
     venue: "Presented at AECT '25",
-    markerColor: "rgba(198, 137, 255, 0.72)",
+    accentColor: "#8e655e",
   },
 ];
 
-const renderAuthors = (authors: string) => {
-  const [before, after] = authors.split("Yiwen Wu");
-
-  return (
-    <>
-      {before}
-      <strong>Yiwen Wu</strong>
-      {after}
-    </>
-  );
-};
-
 const Publications = () => {
-  const activeIndexRef = useRef(0);
-  const tearTimeoutRef = useRef<number | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [tearDirection, setTearDirection] = useState<TearDirection>("forward");
-  const [tearingPaper, setTearingPaper] = useState<{
-    direction: TearDirection;
-    id: string;
-    publication: Publication;
-  } | null>(null);
-  const activePublication = publications[activeIndex];
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
 
-  const playPublicationTurn = useCallback(
-    (nextIndex: number, direction: TearDirection) => {
-      const currentIndex = activeIndexRef.current;
+  useEffect(() => {
+    const section = sectionRef.current;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    if (!section || !viewport || !track) return;
 
-      if (currentIndex === nextIndex) return;
-
-      setTearDirection(direction);
-      setTearingPaper({
-        direction,
-        id: `${publications[currentIndex].id}-${direction}-${Date.now()}`,
-        publication: publications[currentIndex],
+    const media = gsap.matchMedia();
+    media.add("(min-width: 1025px)", () => {
+      const getDistance = () => Math.max(0, track.scrollWidth - viewport.clientWidth);
+      const tween = gsap.to(track, {
+        x: () => -getDistance(),
+        ease: "none",
+        scrollTrigger: {
+          trigger: section,
+          start: "top top",
+          end: () => `+=${getDistance()}`,
+          scrub: true,
+          pin: true,
+          pinSpacing: "margin",
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+          id: "publications",
+        },
       });
 
-      if (tearTimeoutRef.current) {
-        window.clearTimeout(tearTimeoutRef.current);
-      }
+      // Keep a keyboard-focused book on the visible part of the shelf.
+      const handleFocus = (event: FocusEvent) => {
+        const book = event.target as HTMLElement;
+        if (!book.matches(".publication-book")) return;
+        const trigger = tween.scrollTrigger;
+        if (!trigger) return;
+        viewport.scrollLeft = 0;
+        const offset = Math.min(book.offsetLeft, getDistance());
+        if (smoother) smoother.scrollTo(trigger.start + offset, false);
+        else window.scrollTo({ top: trigger.start + offset });
+      };
+      track.addEventListener("focusin", handleFocus);
+      return () => {
+        track.removeEventListener("focusin", handleFocus);
+        tween.kill();
+      };
+    });
 
-      tearTimeoutRef.current = window.setTimeout(() => {
-        setTearingPaper(null);
-      }, 820);
-
-      activeIndexRef.current = nextIndex;
-      setActiveIndex(nextIndex);
-    },
-    []
-  );
-
-  useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
-
-  useEffect(() => {
-    const handlePublicationStep = (event: Event) => {
-      const customEvent = event as CustomEvent<{ direction: TearDirection }>;
-      const direction = customEvent.detail?.direction ?? "forward";
-      const step = direction === "forward" ? 1 : -1;
-      const nextIndex = activeIndexRef.current + step;
-
-      if (nextIndex < 0 || nextIndex >= publications.length) return;
-
-      event.preventDefault();
-      playPublicationTurn(nextIndex, direction);
-    };
-
-    window.addEventListener("publication-step", handlePublicationStep);
-
-    return () => {
-      window.removeEventListener("publication-step", handlePublicationStep);
-    };
-  }, [playPublicationTurn]);
-
-  useEffect(
-    () => () => {
-      if (tearTimeoutRef.current) {
-        window.clearTimeout(tearTimeoutRef.current);
-      }
-    },
-    []
-  );
+    return () => media.revert();
+  }, []);
 
   return (
-    <section
-      className="publications-section"
-      id="publications"
-      aria-label="Publications"
-    >
-      <div className="publications-inner section-container">
-        <div className="publications-scene">
-          <h2 className="publications-title" aria-label="Publications">
-            Public<span className="publications-title-emphasis">ations</span>
-          </h2>
-          <img
-            className="publications-presenter"
-            src="/characters/publications-presenter.png"
-            alt=""
-            draggable="false"
-          />
+    <section className="publications-section" id="publications" ref={sectionRef} aria-label="Publications">
+      <img className="publications-presenter" src="/characters/publications-presenter.png" alt="" draggable="false" />
+      <div className="publications-inner">
+        <div className="publications-heading">
+          <h2 className="publications-title">Public<span>ations</span></h2>
+          <p>A shelf of ideas.</p>
         </div>
-
-        <div className="publications-copy">
-          <div className="publication-notepaper" aria-live="polite">
-            <div className="publication-board" aria-hidden="true" />
-            <div className="publication-paper-stack" aria-hidden="true">
-              <span className="publication-paper-shadow publication-paper-shadow--one" />
-              <span className="publication-paper-shadow publication-paper-shadow--two" />
-            </div>
-
-            <PublicationPaper
-              publication={activePublication}
-              className={`publication-paper--active publication-paper--enter-${tearDirection}`}
-              key={`${activePublication.id}-${tearDirection}`}
-            />
-
-            {tearingPaper ? (
-              <PublicationPaper
-                publication={tearingPaper.publication}
-                className={`publication-paper--tearing publication-paper--tearing-${tearingPaper.direction}`}
-                key={tearingPaper.id}
-                isHidden
-              />
-            ) : null}
-
-            <div className="publication-clip" aria-hidden="true">
-              <span />
+        <div className="publications-shelf">
+          <div className="publications-viewport" ref={viewportRef} role="region" aria-label="Research bookshelf" tabIndex={0}>
+            <div className="publications-track" ref={trackRef}>
+              {publications.map((publication) => <PublicationBook publication={publication} key={publication.id} />)}
             </div>
           </div>
-
-          <div className="publications-mobile-list" aria-label="Publication list">
-            {publications.map((publication) => (
-              <PublicationPaper
-                publication={publication}
-                className="publication-mobile-paper"
-                key={publication.id}
-              />
-            ))}
-          </div>
+          <div className="publications-ledge" aria-hidden="true" />
         </div>
+        <p className="publications-scroll-hint" aria-hidden="true">
+          <span className="publications-desktop-hint">Scroll to explore</span>
+          <span className="publications-touch-hint">Swipe to explore</span>
+          <FiChevronDown />
+        </p>
       </div>
     </section>
   );
 };
 
-type PublicationPaperProps = {
-  className?: string;
-  isHidden?: boolean;
-  publication: Publication;
-};
-
-const PublicationPaper = ({
-  className = "",
-  isHidden = false,
-  publication,
-}: PublicationPaperProps) => (
+const PublicationBook = ({ publication }: { publication: Publication }) => (
   <a
-    className={`publication-paper publication-paper-link ${className}`.trim()}
+    className="publication-book"
     href={publication.paperUrl}
     target="_blank"
     rel="noreferrer"
-    tabIndex={isHidden ? -1 : undefined}
-    aria-hidden={isHidden ? "true" : undefined}
-    aria-label={`${publication.title} paper`}
-    style={{ "--marker-color": publication.markerColor } as CSSProperties}
+    aria-label={`${publication.title} — ${publication.venue}. Read paper`}
+    style={{
+      "--book-accent": publication.accentColor,
+      backgroundImage: `url(/publications/cover-${publication.cover}.png)`,
+    } as CSSProperties}
   >
-    <h3>
-      <span className="publication-title-marker">{publication.title}</span>
-    </h3>
-    <p className="publication-authors">{renderAuthors(publication.authors)}</p>
-    <p className="publication-venue">{publication.venue}</p>
+    <div className="publication-meta">
+      <span className="publication-year">{publication.year}</span>
+      <span className="publication-venue">{publication.venue}</span>
+    </div>
+    <h3>{publication.title}</h3>
+    <p className="publication-authors" title={publication.authors}>
+      {publication.authors.split(",")[0]}, <strong>Yiwen Wu</strong>, et al.
+    </p>
+    <span className="publication-read">Read paper <FiArrowUpRight aria-hidden="true" /></span>
   </a>
 );
 
