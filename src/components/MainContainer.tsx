@@ -144,7 +144,8 @@ const MainContainer = ({ children }: PropsWithChildren) => {
     const handlePageWheel = (event: WheelEvent) => {
       if (window.innerWidth < DESKTOP_WIDTH || event.ctrlKey) return;
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-      if (Math.abs(delta) < WHEEL_DELTA_THRESHOLD) return;
+      if (!delta) return;
+      const pixels = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
       const direction = delta > 0 ? 1 : -1;
       const currentIndex = getActivePageIndex();
       pageIndexRef.current = currentIndex;
@@ -158,12 +159,19 @@ const MainContainer = ({ children }: PropsWithChildren) => {
         const trigger = page && ScrollTrigger.getById(page.id);
         if (!trigger) return;
         const scale = getScrollScale();
-        const pixels = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
         // Clamp native input at each shelf boundary. A large wheel gesture must not
         // carry the page past the last item before the user has a chance to see it.
         const top = Math.min(trigger.end / scale, Math.max(trigger.start / scale, window.scrollY + pixels));
-        if (smoother) smoother.scrollTo(top, true);
-        else window.scrollTo({ top, behavior: "instant" });
+        // Update the native target immediately; ScrollSmoother handles the easing.
+        // scrollTo(top, true) also inherits CSS scroll-behavior: smooth, causing
+        // repeated wheel events to restart native easing and lose input distance.
+        window.scrollTo({ top, behavior: "instant" });
+        return;
+      }
+      // Preserve fine trackpad input within a shelf, but don't let its momentum
+      // tail drift vertically past an edge or accidentally change sections.
+      if (Math.abs(pixels) < WHEEL_DELTA_THRESHOLD) {
+        if (HORIZONTAL_PAGES.some((page) => page.index === currentIndex)) consumeWheelEvent(event);
         return;
       }
       consumeWheelEvent(event);
